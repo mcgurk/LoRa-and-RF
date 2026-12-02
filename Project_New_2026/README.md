@@ -29,6 +29,4 @@ ANA/ANT | | Antenna (86mm)
 SCL (I<sup>2</sup>C) | &leftrightarrow; | D1 (GPIO5)
 SDA (I<sup>2</sup>C) | &leftrightarrow; | D2 (GPIO4)
 
-**INFO**: Bootpins: D0, D2, D15
-
-
+**INFO**: Bootpins: D3(GPIO0), D4(GPIO2), D8(GPIO15)
