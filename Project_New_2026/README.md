@@ -1,7 +1,7 @@
 ## Bridge
 #### wiring for ESP8266: I<sup>2</sup>C (D1(GPIO5)/D2(GPIO4)) is not useable
 RFM95 | Direction | ESP8266/Wemos/NodeMCU
---- | --- | --- | --- | ---
+--- | --- | ---
 MISO/SDO (SPI) 🟤 | &leftarrow; | D6 (GPIO12) (SPI MISO)
 MOSI/SDI (SPI) 🟠 | &rightarrow; | D7 (GPIO13) (SPI MOSI)
 SCK/SCLK (SPI) 🟡 | &leftarrow; | D5 (GPIO14) (SPI SCLK)
@@ -15,7 +15,7 @@ ANA/ANT | | Antenna (86mm) |
 ## Client with I<sup>2</sup>C
 #### wiring for ESP8266: LED (D4/GPIO2) used as LoRa-RST and I<sup>2</sup>C (D1(GPIO5)/D2(GPIO4)) useable
 RFM95 | Direction | ESP8266/Wemos/NodeMCU
---- | --- | --- | ---
+--- | --- | ---
 MISO/SDO (SPI) 🟤 | &leftarrow; | D6 (GPIO12) (SPI MISO)
 MOSI/SDI (SPI) 🟠 | &rightarrow; | D7 (GPIO13) (SPI MOSI)
 SCK/SCLK (SPI) 🟡 | &leftarrow; | D5 (GPIO14) (SPI SCLK)
