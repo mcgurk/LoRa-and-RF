@@ -22,8 +22,8 @@ SCK/SCLK (SPI) 🟡 | &leftarrow; | D5 (GPIO14) (SPI SCLK)
 NSS/SS/CS/SEL (SPI) 🟢 | &rightarrow; | D8 (GPIO15)
 RESET 🔵 | &leftarrow; | D3 (GPIO0)
 DIO0 (IRQ) 🔘  | &leftarrow; | - (not connected, not needed)
-SCL | &leftrightarrow; | D1 (GPIO5)
-SDA | &leftrightarrow; | D2 (GPIO4)
+SCL (I<sup>2</sup>C) | &leftrightarrow; | D1 (GPIO5)
+SDA (I<sup>2</sup>C) | &leftrightarrow; | D2 (GPIO4)
 GND ⚫ | | G
 3.3V 🔴 | | 3V3
 ANA/ANT | | Antenna (86mm)
