@@ -7,7 +7,7 @@ MOSI/SDI (SPI) 🟠 | &rightarrow; | D7 (GPIO13) (SPI MOSI)
 SCK/SCLK (SPI) 🟡 | &leftarrow; | D5 (GPIO14) (SPI SCLK)
 NSS/SS/CS/SEL (SPI) 🟢 | &leftarrow; | D8 (GPIO15)
 RESET 🔵 | &leftarrow; | D3 (GPIO0)
-DIO0 (IRQ) 🔘 | &rightarrow; | D2 (GPIO4)
+DIO0 (IRQ) ⚪ | &rightarrow; | D2 (GPIO4)
 GND ⚫ | | G | GND
 3.3V 🔴 | | 3V3 | 3V3
 ANA/ANT | | Antenna (86mm) |
@@ -21,7 +21,7 @@ MOSI/SDI (SPI) 🟠 | &rightarrow; | D7 (GPIO13) (SPI MOSI)
 SCK/SCLK (SPI) 🟡 | &leftarrow; | D5 (GPIO14) (SPI SCLK)
 NSS/SS/CS/SEL (SPI) 🟢 | &leftarrow; | D8 (GPIO15)
 RESET 🔵 | &leftarrow; | D3 (GPIO0)
-DIO0 (IRQ) 🔘  | &rightarrow; | - (not connected, not needed)
+DIO0 (IRQ) ⚪ | &rightarrow; | - (not connected, not needed)
 GND ⚫ | | G
 3.3V 🔴 | | 3V3
 ANA/ANT | | Antenna (86mm)
