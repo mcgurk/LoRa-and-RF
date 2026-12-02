@@ -1,0 +1,286 @@
+
+esphome:
+  name: lora-bridge
+  friendly_name: LoRa Bridge
+  on_boot:
+    priority: -100
+    then:
+      - sensor.template.publish:
+          id: lora_rx_packets
+          state: 0
+      - sensor.template.publish:
+          id: lora_tx_packets
+          state: 0
+      - lambda: |-
+          ESP_LOGI("lora", "Bridge Chip ID: %06X",
+                   ESP.getChipId());
+
+esp8266:
+  board: d1_mini
+
+logger:
+  level: DEBUG
+
+api:
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  domain: .mcgurk.fi
+  reboot_timeout: 0s
+
+web_server:
+  port: 80
+
+# SPI bus
+spi:
+  clk_pin: GPIO14   # D5
+  miso_pin: GPIO12  # D6
+  mosi_pin: GPIO13  # D7
+
+# Packet counters
+globals:
+  - id: rx_count
+    type: uint32_t
+    restore_value: false
+    initial_value: '0'
+
+  - id: tx_count
+    type: uint32_t
+    restore_value: false
+    initial_value: '0'
+
+  - id: last_rx_time
+    type: uint32_t
+    restore_value: false
+    initial_value: '0'
+
+# Onboard LED
+output:
+  - platform: gpio
+    pin:
+      number: GPIO2  # D4
+      inverted: true
+    id: onboard_led
+
+script:
+  - id: led_flash
+    mode: restart
+    then:
+      - output.turn_on: onboard_led
+      - delay: 100ms
+      - output.turn_off: onboard_led
+
+# LoRa radio
+sx127x:
+  id: lora_radio
+
+  cs_pin: GPIO15    # D8
+  rst_pin: GPIO0    # D3
+  dio0_pin: GPIO4   # D2
+
+  frequency: 868.1MHz
+  modulation: LORA
+  bandwidth: 125_0kHz
+  spreading_factor: 7
+  coding_rate: CR_4_5
+  sync_value: 0x12
+  preamble_size: 8
+  crc_enable: true
+
+  pa_pin: BOOST
+  pa_power: 2
+
+  rx_start: true
+
+  on_packet:
+    then:
+      - lambda: |-
+          id(rx_count)++;
+          id(last_rx_time) = millis();
+
+          std::string hex;
+          std::string ascii;
+
+          hex.reserve(x.size() * 3);
+          ascii.reserve(x.size());
+
+          for (uint8_t b : x) {
+            char tmp[4];
+            snprintf(tmp, sizeof(tmp), "%02X ", b);
+            hex += tmp;
+
+            if (b >= 32 && b <= 126) {
+              ascii += static_cast<char>(b);
+            } else {
+              ascii += '.';
+            }
+          }
+
+          ESP_LOGI("lora_rx",
+                   "Received packet #%lu",
+                   (unsigned long) id(rx_count));
+
+          ESP_LOGI("lora_rx",
+                   "Length: %u bytes",
+                   (unsigned int) x.size());
+
+          ESP_LOGI("lora_rx", "HEX: %s", hex.c_str());
+          ESP_LOGI("lora_rx", "ASCII: %s", ascii.c_str());
+
+          ESP_LOGI("lora_rx",
+                   "RSSI: %.1f dBm, SNR: %.1f dB",
+                   rssi, snr);
+
+          id(lora_rssi).publish_state(rssi);
+          id(lora_snr).publish_state(snr);
+
+          id(lora_rx_packets).publish_state(
+              id(rx_count));
+
+          id(lora_packet_length).publish_state(
+              x.size());
+
+          id(lora_last_packet_hex).publish_state(hex);
+          id(lora_last_packet_ascii).publish_state(ascii);
+          id(lora_packet_age).publish_state(0);
+
+      - script.execute: led_flash
+
+# Diagnostic sensors
+sensor:
+  - platform: template
+    name: "LoRa RSSI"
+    id: lora_rssi
+    unit_of_measurement: "dBm"
+    device_class: signal_strength
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: never
+
+  - platform: template
+    name: "LoRa SNR"
+    id: lora_snr
+    unit_of_measurement: "dB"
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: never
+
+  - platform: template
+    name: "LoRa RX Packets"
+    id: lora_rx_packets
+    accuracy_decimals: 0
+    state_class: total_increasing
+    update_interval: never
+    icon: mdi:counter
+
+  - platform: template
+    name: "LoRa TX Packets"
+    id: lora_tx_packets
+    accuracy_decimals: 0
+    state_class: total_increasing
+    update_interval: never
+    icon: mdi:counter
+
+  - platform: template
+    name: "LoRa Packet Length"
+    id: lora_packet_length
+    unit_of_measurement: "B"
+    accuracy_decimals: 0
+    update_interval: never
+
+  - platform: template
+    name: "LoRa Last RX Age"
+    id: lora_packet_age
+    unit_of_measurement: "s"
+    device_class: duration
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: |-
+      if (id(rx_count) == 0) {
+        return NAN;
+      }
+      return (uint32_t)(millis() -
+                        id(last_rx_time)) / 1000.0f;
+
+  - platform: wifi_signal
+    name: "WiFi RSSI"
+    update_interval: 60s
+
+  - platform: uptime
+    name: "Uptime"
+    update_interval: 60s
+
+text_sensor:
+  - platform: template
+    name: "LoRa Last Packet HEX"
+    id: lora_last_packet_hex
+    update_interval: never
+
+  - platform: template
+    name: "LoRa Last Packet ASCII"
+    id: lora_last_packet_ascii
+    update_interval: never
+
+  - platform: template
+    name: "Chip ID"
+    update_interval: 60s
+    lambda: |-
+      char buffer[9];
+      snprintf(buffer, sizeof(buffer),
+               "%06X", ESP.getChipId());
+      return std::string(buffer);
+
+  - platform: wifi_info
+    ip_address:
+      name: "IP Address"
+    mac_address:
+      name: "MAC Address"
+
+# Bridge status
+binary_sensor:
+  - platform: status
+    name: "Bridge Status"
+
+# Manual controls
+button:
+  - platform: template
+    name: "LoRa Send Test Packet"
+    on_press:
+      - lambda: |-
+          ESP_LOGI("lora_tx", "Sending TEST packet");
+
+      - sx127x.send_packet:
+          data: [0x54, 0x45, 0x53, 0x54]
+
+      - delay: 500ms
+      - sx127x.set_mode_rx
+
+      - lambda: |-
+          id(tx_count)++;
+          id(lora_tx_packets).publish_state(
+              id(tx_count));
+
+          ESP_LOGI("lora_tx",
+                   "Test transmission requested, RX restored");
+
+      - script.execute: led_flash
+
+  - platform: template
+    name: "LoRa Reset Counters"
+    on_press:
+      - lambda: |-
+          id(rx_count) = 0;
+          id(tx_count) = 0;
+          id(last_rx_time) = 0;
+
+          id(lora_rx_packets).publish_state(0);
+          id(lora_tx_packets).publish_state(0);
+          id(lora_packet_age).publish_state(NAN);
+
+  - platform: restart
+    name: "Bridge Restart"
