@@ -29,8 +29,6 @@ ANA/ANT | | Antenna (86mm)
 SCL (I<sup>2</sup>C) | &leftrightarrow; | D1 (GPIO5)
 SDA (I<sup>2</sup>C) | &leftrightarrow; | D2 (GPIO4)
 
-**Warning:** if DIO0 interrupt signal is triggered, ESP8266 doesn't boot up. This is safe wiring only if interrupt is not used.
-
-**Warning:** If DIO1 is not utilized, RST cannot be GPIO0. This is Radiolib software limitation. https://github.com/jgromes/RadioLib/issues/305
+**INFO**: Bootpins: D0, D2, D15
 
 
