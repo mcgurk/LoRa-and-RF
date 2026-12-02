@@ -1,4 +1,4 @@
-## Bridge
+## Receiver / Bridge
 #### Wiring for ESP8266 (I<sup>2</sup>C (D1(GPIO5)/D2(GPIO4)) is not useable)
 RFM95 | Direction | ESP8266/Wemos/NodeMCU
 --- | --- | ---
@@ -12,7 +12,7 @@ GND ⚫ | | G | GND
 3.3V 🔴 | | 3V3 | 3V3
 ANA/ANT | | Antenna (86mm) |
 
-## Client with I<sup>2</sup>C
+## Transmitter / Client with I<sup>2</sup>C
 #### Wiring for ESP8266 (LED (D4/GPIO2) used as LoRa-RST and I<sup>2</sup>C (D1(GPIO5)/D2(GPIO4)) useable)
 RFM95 | Direction | ESP8266/Wemos/NodeMCU
 --- | --- | ---
