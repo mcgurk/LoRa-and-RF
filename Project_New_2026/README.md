@@ -13,7 +13,7 @@ GND ⚫ | | G | GND
 ANA/ANT | | Antenna (86mm) |
 
 ## Transmitter / Client with I<sup>2</sup>C
-#### Wiring for ESP8266 (LED (D4/GPIO2) used as LoRa-RST and I<sup>2</sup>C (D1(GPIO5)/D2(GPIO4)) useable)
+#### Wiring for ESP8266 (I<sup>2</sup>C (D1(GPIO5)/D2(GPIO4)) useable)
 RFM95 | Direction | ESP8266/Wemos/NodeMCU
 --- | --- | ---
 MISO/SDO (SPI) 🟤 | &leftarrow; | D6 (GPIO12) (SPI MISO)
