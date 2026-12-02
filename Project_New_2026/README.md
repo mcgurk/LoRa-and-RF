@@ -22,11 +22,12 @@ SCK/SCLK (SPI) 🟡 | &leftarrow; | D5 (GPIO14) (SPI SCLK)
 NSS/SS/CS/SEL (SPI) 🟢 | &rightarrow; | D8 (GPIO15)
 RESET 🔵 | &leftarrow; | D3 (GPIO0)
 DIO0 (IRQ) 🔘  | &leftarrow; | - (not connected, not needed)
-SCL (I<sup>2</sup>C) | &leftrightarrow; | D1 (GPIO5)
-SDA (I<sup>2</sup>C) | &leftrightarrow; | D2 (GPIO4)
 GND ⚫ | | G
 3.3V 🔴 | | 3V3
 ANA/ANT | | Antenna (86mm)
+Sensors: | |
+SCL (I<sup>2</sup>C) | &leftrightarrow; | D1 (GPIO5)
+SDA (I<sup>2</sup>C) | &leftrightarrow; | D2 (GPIO4)
 
 **Warning:** if DIO0 interrupt signal is triggered, ESP8266 doesn't boot up. This is safe wiring only if interrupt is not used.
 
