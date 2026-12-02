@@ -32,7 +32,7 @@ ANA/ANT | | Antenna (86mm)
 
 
 #### wiring for ESP-201?ESP8266: I<sup>2</sup>C (D1(GPIO5)/D2(GPIO4)) is not useable
-RFM95 | Direction | ESP8266/Wemos/NodeMCU | ESP-201
+RFM95 | Direction | ESP8266/Wemos/NodeMCU | ESP32 | ESP-201
 --- | --- | --- | --- | ---
 MISO/SDO (SPI) 🟤 | &leftarrow; | D6 (GPIO12) (SPI MISO) | GPIO19 (VSPI MISO) | IO12
 MOSI/SDI (SPI) 🟠 | &rightarrow; | D7 (GPIO13) (SPI MOSI) | GPIO23 (VSPI MOSI) | IO13
