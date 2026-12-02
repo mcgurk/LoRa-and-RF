@@ -19,9 +19,9 @@ RFM95 | Direction | ESP8266/Wemos/NodeMCU
 MISO/SDO (SPI) 🟤 | &leftarrow; | D6 (GPIO12) (SPI MISO)
 MOSI/SDI (SPI) 🟠 | &rightarrow; | D7 (GPIO13) (SPI MOSI)
 SCK/SCLK (SPI) 🟡 | &leftarrow; | D5 (GPIO14) (SPI SCLK)
-NSS/SS/CS/SEL (SPI) 🟢 | &rightarrow; | D8 (GPIO15)
+NSS/SS/CS/SEL (SPI) 🟢 | &leftarrow; | D8 (GPIO15)
 RESET 🔵 | &leftarrow; | D3 (GPIO0)
-DIO0 (IRQ) 🔘  | &leftarrow; | - (not connected, not needed)
+DIO0 (IRQ) 🔘  | &rightarrow; | - (not connected, not needed)
 GND ⚫ | | G
 3.3V 🔴 | | 3V3
 ANA/ANT | | Antenna (86mm)
