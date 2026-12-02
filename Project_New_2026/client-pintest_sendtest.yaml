@@ -1,0 +1,321 @@
+
+esphome:
+  name: lora-client
+  friendly_name: LoRa Client
+  on_boot:
+    priority: -100
+    then:
+      - delay: 2s
+      - script.execute: lora_test
+
+esp8266:
+  board: nodemcuv2
+
+logger:
+  level: DEBUG
+
+api:
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  domain: .mcgurk.fi
+  reboot_timeout: 0s
+
+web_server:
+  port: 80
+
+spi:
+  clk_pin: GPIO14   # D5
+  miso_pin: GPIO12  # D6
+  mosi_pin: GPIO13  # D7
+
+spi_device:
+  id: lora_spi
+  cs_pin: GPIO15    # D8
+  data_rate: 1MHz
+  spi_mode: MODE0
+
+output:
+  - platform: gpio
+    pin: GPIO0     # D3
+    id: lora_reset
+
+  - platform: gpio
+    pin:
+      number: GPIO2  # D4
+      inverted: true
+    id: onboard_led
+
+text_sensor:
+  - platform: template
+    name: "Chip ID"
+    update_interval: 60s
+    lambda: |-
+      char buffer[9];
+      snprintf(buffer, sizeof(buffer),
+               "%06X", ESP.getChipId());
+      return std::string(buffer);
+
+  - platform: wifi_info
+    ip_address:
+      name: "IP Address"
+
+button:
+  - platform: template
+    name: "LoRa Hardware Test"
+    on_press:
+      - script.execute: lora_test
+
+  - platform: restart
+    name: "Client Restart"
+
+script:
+  - id: lora_test
+    mode: single
+    then:
+      - logger.log: "Starting SX1276 client hardware test"
+
+      - output.turn_off: onboard_led
+
+      # Hardware reset
+      - output.turn_off: lora_reset
+      - delay: 10ms
+      - output.turn_on: lora_reset
+      - delay: 20ms
+
+      - lambda: |-
+          auto read_reg = [&](uint8_t reg) -> uint8_t {
+            id(lora_spi).enable();
+            id(lora_spi).transfer_byte(reg & 0x7F);
+            uint8_t value =
+                id(lora_spi).transfer_byte(0x00);
+            id(lora_spi).disable();
+            return value;
+          };
+
+          auto write_reg = [&](uint8_t reg,
+                               uint8_t value) {
+            id(lora_spi).enable();
+            id(lora_spi).transfer_byte(reg | 0x80);
+            id(lora_spi).transfer_byte(value);
+            id(lora_spi).disable();
+          };
+
+          ESP_LOGI("lora_test", "Client Chip ID: %06X",
+                   ESP.getChipId());
+
+          // SPI read test
+          uint8_t version = read_reg(0x42);
+
+          ESP_LOGI("lora_test",
+                   "RegVersion: 0x%02X", version);
+
+          if (version != 0x12) {
+            ESP_LOGE("lora_test",
+                     "FAIL: SX1276 not detected");
+            return;
+          }
+
+          ESP_LOGI("lora_test",
+                   "PASS: SX1276 detected");
+
+          // Enter FSK sleep
+          write_reg(0x01, 0x00);
+          delay(2);
+
+          // Enable LoRa mode
+          write_reg(0x01, 0x80);
+          delay(2);
+
+          // Standby
+          write_reg(0x01, 0x81);
+
+          // SPI write/read test
+          write_reg(0x39, 0x77);
+
+          uint8_t sync = read_reg(0x39);
+
+          ESP_LOGI("lora_test",
+                   "Sync word: 0x%02X", sync);
+
+          if (sync != 0x77) {
+            ESP_LOGE("lora_test",
+                     "FAIL: SPI write/read test");
+            return;
+          }
+
+          ESP_LOGI("lora_test",
+                   "PASS: SPI write/read test");
+
+      # Test hardware RESET
+      - logger.log: "Starting hardware RESET test"
+      - output.turn_off: lora_reset
+      - delay: 10ms
+      - output.turn_on: lora_reset
+      - delay: 20ms
+
+      - lambda: |-
+          auto read_reg = [&](uint8_t reg) -> uint8_t {
+            id(lora_spi).enable();
+            id(lora_spi).transfer_byte(reg & 0x7F);
+            uint8_t value =
+                id(lora_spi).transfer_byte(0x00);
+            id(lora_spi).disable();
+            return value;
+          };
+
+          auto write_reg = [&](uint8_t reg,
+                               uint8_t value) {
+            id(lora_spi).enable();
+            id(lora_spi).transfer_byte(reg | 0x80);
+            id(lora_spi).transfer_byte(value);
+            id(lora_spi).disable();
+          };
+
+          uint8_t mode = read_reg(0x01);
+
+          ESP_LOGI("lora_test",
+                   "RegOpMode after reset: 0x%02X",
+                   mode);
+
+          // Enter FSK sleep
+          write_reg(0x01, 0x00);
+          delay(2);
+
+          // Enter LoRa sleep
+          write_reg(0x01, 0x80);
+          delay(2);
+
+          uint8_t sync = read_reg(0x39);
+
+          ESP_LOGI("lora_test",
+                   "Sync word after reset: 0x%02X",
+                   sync);
+
+          if (sync != 0x12 || (mode & 0x80)) {
+            ESP_LOGE("lora_test",
+                     "FAIL: Hardware RESET");
+            return;
+          }
+
+          ESP_LOGI("lora_test",
+                   "PASS: Hardware RESET");
+
+          // Standby
+          write_reg(0x01, 0x81);
+
+          // Frequency: 868.1 MHz
+          write_reg(0x06, 0xD9);
+          write_reg(0x07, 0x06);
+          write_reg(0x08, 0x66);
+
+          // PA_BOOST, 2 dBm
+          write_reg(0x09, 0x80);
+          write_reg(0x4D, 0x84);
+
+          // BW125, CR4/5, explicit header
+          write_reg(0x1D, 0x72);
+
+          // SF7, CRC enabled
+          write_reg(0x1E, 0x74);
+
+          // AGC auto
+          write_reg(0x26, 0x04);
+
+          // Preamble: 8 symbols
+          write_reg(0x20, 0x00);
+          write_reg(0x21, 0x08);
+
+          // Private LoRa sync word
+          write_reg(0x39, 0x12);
+
+          // Clear IRQ flags
+          write_reg(0x12, 0xFF);
+
+          // Enable all IRQ flags
+          write_reg(0x11, 0x00);
+
+          // TX FIFO address
+          write_reg(0x0E, 0x00);
+          write_reg(0x0D, 0x00);
+
+          // Build test packet with Client Chip ID
+          char packet[32];
+
+          snprintf(packet, sizeof(packet),
+                   "TEST CLIENT %06X",
+                   ESP.getChipId());
+
+          size_t length = strlen(packet);
+
+          for (size_t i = 0; i < length; i++) {
+            write_reg(0x00, packet[i]);
+          }
+
+          write_reg(0x22, length);
+
+          ESP_LOGI("lora_test",
+                   "Sending: %s", packet);
+
+          ESP_LOGI("lora_test",
+                   "Packet length: %u",
+                   (unsigned int) length);
+
+          // TX mode
+          write_reg(0x01, 0x83);
+
+      # Allow transmission to finish
+      - delay: 150ms
+
+      - lambda: |-
+          auto read_reg = [&](uint8_t reg) -> uint8_t {
+            id(lora_spi).enable();
+            id(lora_spi).transfer_byte(reg & 0x7F);
+            uint8_t value =
+                id(lora_spi).transfer_byte(0x00);
+            id(lora_spi).disable();
+            return value;
+          };
+
+          auto write_reg = [&](uint8_t reg,
+                               uint8_t value) {
+            id(lora_spi).enable();
+            id(lora_spi).transfer_byte(reg | 0x80);
+            id(lora_spi).transfer_byte(value);
+            id(lora_spi).disable();
+          };
+
+          uint8_t irq = read_reg(0x12);
+
+          ESP_LOGI("lora_test",
+                   "IRQ flags: 0x%02X", irq);
+
+          if (irq & 0x08) {
+            ESP_LOGI("lora_test",
+                     "PASS: TxDone via SPI");
+            id(onboard_led).turn_on();
+          } else {
+            ESP_LOGE("lora_test",
+                     "FAIL: TxDone not detected");
+          }
+
+          // Clear IRQ flags
+          write_reg(0x12, 0xFF);
+
+          // Return to standby
+          write_reg(0x01, 0x81);
+
+          ESP_LOGI("lora_test",
+                   "RegOpMode: 0x%02X",
+                   read_reg(0x01));
+
+          ESP_LOGI("lora_test",
+                   "Client hardware test finished");
+
+      - delay: 200ms
+      - output.turn_off: onboard_led
