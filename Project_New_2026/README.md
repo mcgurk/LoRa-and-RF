@@ -11,7 +11,7 @@ DIO0 (IRQ) ⚪ | &rightarrow; | D2 (GPIO4)
 GND ⚫ | | G | GND
 3.3V 🔴 | | 3V3 | 3V3
 ANA/ANT | | Antenna (86mm) |
-**LED:** | &rightarrow; | D4 (GPIO2)
+**LED:** | &leftarrow; | D4 (GPIO2)
 
 ## Transmitter / Client with I<sup>2</sup>C
 #### Wiring for ESP8266 (I<sup>2</sup>C (D1(GPIO5)/D2(GPIO4)) useable)
@@ -31,7 +31,7 @@ SCL (I<sup>2</sup>C) | &leftrightarrow; | D1 (GPIO5)
 SDA (I<sup>2</sup>C) | &leftrightarrow; | D2 (GPIO4)
 **Deepsleep:** | |
 D0 (GPIO16) | &rightarrow; | RST
-**LED:** | &rightarrow; | D4 (GPIO2)
+**LED:** | &leftarrow; | D4 (GPIO2)
 
 #### Wiring for ESP-201
 RFM95 | Direction | ESP-201
@@ -48,7 +48,7 @@ ANA/ANT | | Antenna (86mm)
 **Sensors 1-wire:** | &leftrightarrow; | IO5
 **Deepsleep:** | |
 XPD (GPIO16) | &rightarrow; | RST
-**LED:** | &rightarrow; | TX(GPIO1)
+**LED:** | &leftarrow; | TX(GPIO1)
 
 
 **INFO**: Bootpins: D3(GPIO0), D4(GPIO2)/LED, D8(GPIO15)
