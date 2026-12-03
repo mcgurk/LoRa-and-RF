@@ -48,7 +48,7 @@ ANA/ANT | | Antenna (86mm)
 **Sensors 1-wire:** | &leftrightarrow; | IO5
 **Deepsleep:** | |
 XPD (GPIO16) | &rightarrow; | RST
-**LED:** | &leftarrow; | TX(GPIO1)
+**LED:** | &leftarrow; | TX (GPIO1)
 
 
 **INFO**: Bootpins: D3(GPIO0), D4(GPIO2)/LED, D8(GPIO15)
