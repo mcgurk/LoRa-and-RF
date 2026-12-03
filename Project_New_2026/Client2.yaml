@@ -1,0 +1,416 @@
+
+substitutions:
+  sleep_seconds: "595"
+  sleep_random_seconds: "10"
+
+esphome:
+  name: lora-client-2
+  friendly_name: LoRa Client 2
+
+  on_boot:
+    priority: -100
+    then:
+      - delay: 2s
+      - script.execute: measure_and_send
+
+esp8266:
+  board: esp01
+  restore_from_flash: false
+  early_pin_init: false
+
+logger:
+  level: WARN
+  baud_rate: 115200
+  hardware_uart: UART0
+
+spi:
+  clk_pin: GPIO14
+  miso_pin: GPIO12
+  mosi_pin: GPIO13
+
+spi_device:
+  id: lora_spi
+  cs_pin: GPIO0
+  data_rate: 1MHz
+  spi_mode: MODE0
+
+output:
+  - platform: gpio
+    pin: GPIO2
+    id: lora_reset
+
+globals:
+  - id: radio_ready
+    type: bool
+    initial_value: 'false'
+    restore_value: false
+
+  - id: packet_sequence
+    type: uint32_t
+    initial_value: '0'
+    restore_value: false
+
+sensor:
+  - platform: dht
+    id: dht_sensor
+    pin: GPIO5
+    model: DHT22
+    update_interval: never
+
+    temperature:
+      id: air_temperature
+      name: "Temperature"
+
+    humidity:
+      id: air_humidity
+      name: "Humidity"
+
+deep_sleep:
+  id: client_sleep
+  sleep_duration: 15s
+
+script:
+  - id: measure_and_send
+    mode: single
+    then:
+      - lambda: |-
+          ESP_LOGI("system", "LoRa Client 2 - ESP-201");
+          ESP_LOGI("system", "Chip ID: %06X", ESP.getChipId());
+          ESP_LOGI("system", "Flash size: %u bytes",
+                   ESP.getFlashChipRealSize());
+          ESP_LOGI("system", "Free heap: %u bytes",
+                   ESP.getFreeHeap());
+          ESP_LOGI("system", "Reset reason: %s",
+                   ESP.getResetReason().c_str());
+
+      # Read DHT22
+      - component.update: dht_sensor
+      - delay: 500ms
+
+      # Reset LoRa radio
+      - output.turn_off: lora_reset
+      - delay: 10ms
+      - output.turn_on: lora_reset
+      - delay: 20ms
+
+      - lambda: |-
+          id(radio_ready) = false;
+
+          auto read_reg = [&](uint8_t reg) -> uint8_t {
+            id(lora_spi).enable();
+            id(lora_spi).transfer_byte(reg & 0x7F);
+            uint8_t value =
+                id(lora_spi).transfer_byte(0x00);
+            id(lora_spi).disable();
+            return value;
+          };
+
+          auto write_reg = [&](uint8_t reg, uint8_t value) {
+            id(lora_spi).enable();
+            id(lora_spi).transfer_byte(reg | 0x80);
+            id(lora_spi).transfer_byte(value);
+            id(lora_spi).disable();
+          };
+
+          // Verify radio
+          uint8_t version = read_reg(0x42);
+
+          ESP_LOGI("lora", "SX1276 version: 0x%02X",
+                   version);
+
+          if (version != 0x12) {
+            ESP_LOGE("lora", "SX1276 not detected");
+            return;
+          }
+
+          ESP_LOGI("lora", "SX1276 detected successfully");
+
+          // FSK sleep -> LoRa sleep -> standby
+          write_reg(0x01, 0x00);
+          delay(2);
+          write_reg(0x01, 0x80);
+          delay(2);
+          write_reg(0x01, 0x81);
+          delay(2);
+
+          // Frequency: 868.1 MHz
+          write_reg(0x06, 0xD9);
+          write_reg(0x07, 0x06);
+          write_reg(0x08, 0x66);
+
+          // PA_BOOST, 2 dBm
+          write_reg(0x09, 0x80);
+          write_reg(0x4D, 0x84);
+
+          // BW125, CR4/5, explicit header
+          write_reg(0x1D, 0x72);
+
+          // SF7, CRC enabled
+          write_reg(0x1E, 0x74);
+
+          // AGC auto
+          write_reg(0x26, 0x04);
+
+          // Preamble: 8
+          write_reg(0x20, 0x00);
+          write_reg(0x21, 0x08);
+
+          // Private LoRa sync word
+          write_reg(0x39, 0x12);
+
+          // Clear IRQ flags
+          write_reg(0x12, 0xFF);
+          write_reg(0x11, 0x00);
+
+          // FIFO
+          write_reg(0x0E, 0x00);
+          write_reg(0x0D, 0x00);
+
+          ESP_LOGI("lora", "Frequency: 868.1 MHz");
+          ESP_LOGI("lora", "Bandwidth: 125 kHz");
+          ESP_LOGI("lora", "Spreading factor: 7");
+          ESP_LOGI("lora", "Coding rate: 4/5");
+          ESP_LOGI("lora", "TX power: 2 dBm");
+          ESP_LOGI("lora", "Sync word: 0x12");
+          ESP_LOGI("lora", "Hardware CRC: enabled");
+
+          // Read back radio configuration
+          ESP_LOGD("lora", "RegOpMode: 0x%02X",
+                   read_reg(0x01));
+          ESP_LOGD("lora", "RegPaConfig: 0x%02X",
+                   read_reg(0x09));
+          ESP_LOGD("lora", "RegModemConfig1: 0x%02X",
+                   read_reg(0x1D));
+          ESP_LOGD("lora", "RegModemConfig2: 0x%02X",
+                   read_reg(0x1E));
+          ESP_LOGD("lora", "RegSyncWord: 0x%02X",
+                   read_reg(0x39));
+
+          // Read DHT22 measurement values
+          float temperature = id(air_temperature).state;
+          float humidity = id(air_humidity).state;
+
+          ESP_LOGI("measurement", "Temperature: %.2f C",
+                   temperature);
+          ESP_LOGI("measurement", "Humidity: %.2f %%",
+                   humidity);
+
+          // Validate DHT22 measurements
+          if (!std::isfinite(temperature) ||
+              !std::isfinite(humidity) ||
+              temperature < -40.0f ||
+              temperature > 80.0f ||
+              humidity < 0.0f ||
+              humidity > 100.0f) {
+
+            ESP_LOGE("measurement", "Invalid DHT22 measurement");
+            ESP_LOGW("lora", "Packet will not be transmitted");
+
+            // Put radio into sleep mode
+            write_reg(0x01, 0x80);
+            return;
+          }
+
+          // RTC memory sequence counter
+          struct RTCData {
+            uint32_t magic;
+            uint32_t sequence;
+            uint32_t check;
+          };
+
+          RTCData rtc = {};
+          const uint32_t magic = 0x4C4F5241;
+
+          bool rtc_ok = ESP.rtcUserMemoryRead(
+              64,
+              reinterpret_cast<uint32_t *>(&rtc),
+              sizeof(rtc));
+
+          if (!rtc_ok ||
+              rtc.magic != magic ||
+              rtc.check != ~rtc.sequence) {
+
+            ESP_LOGI("lora", "Initializing RTC sequence counter");
+
+            rtc.magic = magic;
+            rtc.sequence = 0;
+          }
+
+          rtc.sequence++;
+          rtc.check = ~rtc.sequence;
+
+          if (!ESP.rtcUserMemoryWrite(
+              64,
+              reinterpret_cast<uint32_t *>(&rtc),
+              sizeof(rtc))) {
+            ESP_LOGW("lora", "RTC memory write failed");
+          }
+
+          id(packet_sequence) = rtc.sequence;
+
+          // Encode measurements.
+          // 0xFFFF: invalid unsigned measurement
+          // 0x7FFF: invalid signed measurement
+          auto encode_unsigned = [](float value,
+                                     float scale,
+                                     float maximum) -> uint16_t {
+            if (!std::isfinite(value) ||
+                value < 0 || value > maximum) {
+              return 0xFFFF;
+            }
+            return static_cast<uint16_t>(
+                lroundf(value * scale));
+          };
+
+          auto encode_signed = [](float value,
+                                   float scale) -> uint16_t {
+            float scaled = value * scale;
+
+            if (!std::isfinite(scaled) ||
+                scaled < -32768.0f ||
+                scaled > 32766.0f) {
+              return 0x7FFF;
+            }
+
+            return static_cast<uint16_t>(
+                static_cast<int16_t>(lroundf(scaled)));
+          };
+
+          // Voltage and current are not measured
+          uint16_t voltage_raw = 0xFFFF;
+          uint16_t current_raw = 0x7FFF;
+
+          uint16_t temperature_raw =
+              encode_signed(temperature, 100.0f);
+
+          uint16_t humidity_raw =
+              encode_unsigned(humidity, 100.0f, 100.0f);
+
+          // Build 20-byte packet
+          uint8_t packet[20] = {};
+          uint32_t chip = ESP.getChipId();
+
+          packet[0] = 1;
+
+          packet[1] = chip & 0xFF;
+          packet[2] = (chip >> 8) & 0xFF;
+          packet[3] = (chip >> 16) & 0xFF;
+
+          auto put16 = [&](size_t offset, uint16_t value) {
+            packet[offset] = value & 0xFF;
+            packet[offset + 1] = (value >> 8) & 0xFF;
+          };
+
+          auto put32 = [&](size_t offset, uint32_t value) {
+            for (int i = 0; i < 4; i++) {
+              packet[offset + i] =
+                  (value >> (i * 8)) & 0xFF;
+            }
+          };
+
+          put32(4, id(packet_sequence));
+          put16(8, voltage_raw);
+          put16(10, current_raw);
+          put16(12, temperature_raw);
+          put16(14, humidity_raw);
+
+          // CRC32 over bytes 0-15
+          uint32_t crc = 0xFFFFFFFF;
+
+          for (int i = 0; i < 16; i++) {
+            crc ^= packet[i];
+
+            for (int bit = 0; bit < 8; bit++) {
+              crc = (crc & 1)
+                  ? ((crc >> 1) ^ 0xEDB88320UL)
+                  : (crc >> 1);
+            }
+          }
+
+          crc ^= 0xFFFFFFFFUL;
+          put32(16, crc);
+
+          ESP_LOGI("lora", "Chip ID: %06X", chip);
+          ESP_LOGI("lora", "Sequence: %lu",
+                   (unsigned long) id(packet_sequence));
+          ESP_LOGI("lora", "CRC32: %08lX",
+                   (unsigned long) crc);
+
+          ESP_LOGI("lora", "Packet length: %u bytes",
+                   (unsigned int) sizeof(packet));
+
+          ESP_LOGI("lora", "Packet: %s",
+                   format_hex_pretty(packet, sizeof(packet)).c_str());
+
+          // Write packet to FIFO
+          for (uint8_t b : packet) {
+            write_reg(0x00, b);
+          }
+
+          write_reg(0x22, sizeof(packet));
+
+          // Start transmission
+          write_reg(0x01, 0x83);
+          id(radio_ready) = true;
+
+          ESP_LOGI("lora", "Transmission started");
+
+      # Wait for transmission to complete
+      - delay: 150ms
+
+      - lambda: |-
+          if (!id(radio_ready)) {
+            return;
+          }
+
+          auto read_reg = [&](uint8_t reg) -> uint8_t {
+            id(lora_spi).enable();
+            id(lora_spi).transfer_byte(reg & 0x7F);
+            uint8_t value =
+                id(lora_spi).transfer_byte(0x00);
+            id(lora_spi).disable();
+            return value;
+          };
+
+          auto write_reg = [&](uint8_t reg, uint8_t value) {
+            id(lora_spi).enable();
+            id(lora_spi).transfer_byte(reg | 0x80);
+            id(lora_spi).transfer_byte(value);
+            id(lora_spi).disable();
+          };
+
+          uint8_t irq = read_reg(0x12);
+
+          ESP_LOGD("lora", "IRQ flags: 0x%02X", irq);
+
+          if (irq & 0x08) {
+            ESP_LOGI("lora", "PASS: TxDone");
+          } else {
+            ESP_LOGE("lora", "FAIL: TxDone timeout");
+          }
+
+          write_reg(0x01, 0x81);
+          write_reg(0x12, 0xFF);
+
+          // LoRa sleep mode
+          write_reg(0x01, 0x80);
+          delay(2);
+
+          ESP_LOGI("lora", "Radio sleep mode: 0x%02X",
+                   read_reg(0x01));
+
+      # Calculate randomized sleep duration
+      - lambda: |-
+          uint32_t sleep_s =
+              ${sleep_seconds} +
+              random(0, ${sleep_random_seconds});
+
+          id(client_sleep).set_sleep_duration(
+              sleep_s * 1000UL);
+
+          ESP_LOGI("system", "Sleep duration: %u seconds",
+                   sleep_s);
+          ESP_LOGI("system", "Entering deep sleep");
+
+      - delay: 50ms
+      - deep_sleep.enter: client_sleep
