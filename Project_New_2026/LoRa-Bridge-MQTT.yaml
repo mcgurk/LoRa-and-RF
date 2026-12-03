@@ -1,0 +1,164 @@
+esphome:
+  name: lora-bridge-mqtt
+  friendly_name: LoRa Bridge MQTT
+  includes:
+    - lora_bridge_mqtt.h
+
+esp8266:
+  board: d1_mini
+
+logger:
+  level: DEBUG
+
+api:
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  domain: .mcgurk.fi
+  reboot_timeout: 0s
+
+mqtt:
+  broker: !secret mqtt_broker
+  username: !secret mqtt_username
+  password: !secret mqtt_password
+  topic_prefix: lora-bridge
+  discovery: false
+  reboot_timeout: 0s
+  birth_message:
+    topic: lora-bridge/status
+    payload: online
+    retain: true
+  will_message:
+    topic: lora-bridge/status
+    payload: offline
+    retain: true
+  shutdown_message:
+    topic: lora-bridge/status
+    payload: offline
+    retain: true
+  on_connect:
+    - lambda: lora_dynamic::reconnect();
+
+time:
+  - platform: homeassistant
+    id: bridge_time
+
+web_server:
+  port: 80
+
+spi:
+  clk_pin: GPIO14
+  miso_pin: GPIO12
+  mosi_pin: GPIO13
+
+output:
+  - platform: gpio
+    pin:
+      number: GPIO2
+      inverted: true
+    id: onboard_led
+
+sx127x:
+  id: lora_radio
+  cs_pin: GPIO15
+  rst_pin: GPIO0
+  dio0_pin: GPIO4
+  frequency: 868.1MHz
+  modulation: LORA
+  bandwidth: 125_0kHz
+  spreading_factor: 7
+  coding_rate: CR_4_5
+  sync_value: 0x12
+  preamble_size: 8
+  crc_enable: true
+  pa_pin: BOOST
+  pa_power: 2
+  rx_start: true
+  on_packet:
+    then:
+      - script.execute: led_flash
+      - lambda: |-
+          ESP_LOGI("lora_rx", "HEX: %s", format_hex_pretty(x.data(), x.size()).c_str());
+          lora_dynamic::receive(x, rssi, snr, id(bridge_time).utcnow());
+
+interval:
+  - interval: 10s
+    then:
+      - lambda: lora_dynamic::tick();
+
+script:
+  - id: led_flash
+    mode: restart
+    then:
+      - output.turn_on: onboard_led
+      - delay: 100ms
+      - output.turn_off: onboard_led
+
+sensor:
+  - platform: wifi_signal
+    name: WiFi RSSI
+    update_interval: 60s
+  - platform: uptime
+    name: Uptime
+    update_interval: 60s
+  - platform: template
+    name: "LoRa RX Packets"
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return lora_dynamic::rx;
+  - platform: template
+    name: "LoRa Valid Packets"
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return lora_dynamic::valid;
+  - platform: template
+    name: "LoRa CRC32 Errors"
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return lora_dynamic::crc_errors;
+  - platform: template
+    name: "LoRa Length Errors"
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return lora_dynamic::length_errors;
+  - platform: template
+    name: "LoRa Version Errors"
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return lora_dynamic::version_errors;
+  - platform: template
+    name: "LoRa Capacity Errors"
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return lora_dynamic::capacity_errors;
+  - platform: template
+    name: "LoRa Known Clients"
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return lora_dynamic::clients.size();
+binary_sensor:
+  - platform: status
+    name: Bridge Status
+
+button:
+  - platform: restart
+    name: Bridge Restart
+  - platform: template
+    name: LoRa Send Test Packet
+    on_press:
+      - sx127x.send_packet:
+          data: [0x54, 0x45, 0x53, 0x54]
+      - delay: 500ms
+      - sx127x.set_mode_rx
+      - script.execute: led_flash
