@@ -53,4 +53,4 @@ XPD (GPIO16) | &rightarrow; | RST
 
 **INFO**: Bootpins: D3(GPIO0), D4(GPIO2)/LED, D8(GPIO15)
 
-**ESP-201**: Blue LED TX(GPIO1). Deepsleep XPD(GPIO16)->RST. Booting: GPIO15->GND, 3.3V->CHIP_EN. Flashmode: GPIO0->GND.
+**ESP-201**: Booting: GPIO15->GND, 3.3V->CHIP_EN. Flashmode: GPIO0->GND.
