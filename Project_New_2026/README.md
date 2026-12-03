@@ -28,5 +28,7 @@ ANA/ANT | | Antenna (86mm)
 **Sensors:** | |
 SCL (I<sup>2</sup>C) | &leftrightarrow; | D1 (GPIO5)
 SDA (I<sup>2</sup>C) | &leftrightarrow; | D2 (GPIO4)
+**Deepsleep:** | |
+D0 (GPIO16) | &rightarrow; | RST
 
 **INFO**: Bootpins: D3(GPIO0), D4(GPIO2)/LED, D8(GPIO15)
