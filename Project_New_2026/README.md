@@ -25,9 +25,11 @@ DIO0 (IRQ) ⚪ | &rightarrow; | - (not connected, not needed)
 GND ⚫ | | G
 3.3V 🔴 | | 3V3
 ANA/ANT | | Antenna (86mm)
-**Sensors:** | |
+**Sensors (I<sup>2</sup>C):** | |
 SCL (I<sup>2</sup>C) | &leftrightarrow; | D1 (GPIO5)
 SDA (I<sup>2</sup>C) | &leftrightarrow; | D2 (GPIO4)
+**Sensors 1-wire:** | |
+1-wire | &leftrightarrow; | D1 (GPIO5)
 **Deepsleep:** | |
 D0 (GPIO16) | &rightarrow; | RST
 
